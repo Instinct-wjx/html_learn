@@ -21,25 +21,26 @@ def init_db():
                 score REAL,
                 label TEXT,
                 pinyin TEXT,
-                created_at TEXT
+                created_at TEXT,
+                session_id TEXT
             )
         """)
         conn.execute(
-            "CREATE INDEX IF NOT EXISTS idx_history_created "
-            "ON history(created_at)"
+            "CREATE INDEX IF NOT EXISTS idx_history_session_created "
+            "ON history(session_id, created_at)"
         )
         conn.commit()
     finally:
         conn.close()
 
 
-def save_record(record):
+def save_record(record, session_id):
     conn = get_conn()
     try:
         conn.execute(
             """
-            INSERT INTO history (text, score, label, pinyin, created_at)
-            VALUES (?, ?, ?, ?, ?)
+            INSERT INTO history (text, score, label, pinyin, created_at, session_id)
+            VALUES (?, ?, ?, ?, ?, ?)
             """,
             [
                 record["text"],
@@ -47,6 +48,7 @@ def save_record(record):
                 record["label"],
                 record["pinyin"],
                 record["created_at"],
+                session_id,
             ],
         )
         conn.commit()
@@ -54,12 +56,17 @@ def save_record(record):
         conn.close()
 
 
-def get_history(limit):
+def get_history(session_id, limit):
     conn = get_conn()
     try:
         rows = conn.execute(
-            "SELECT * FROM history ORDER BY created_at DESC LIMIT ?",
-            [limit],
+            """
+            SELECT id, text, score, label, pinyin, created_at FROM history
+            WHERE session_id = ?
+            ORDER BY created_at DESC
+            LIMIT ?
+            """,
+            [session_id, limit],
         ).fetchall()
     finally:
         conn.close()

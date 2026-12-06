@@ -1,6 +1,10 @@
+import os
+import uuid
 from datetime import datetime, timezone
+from pathlib import Path
 
-from fastapi import FastAPI
+from dotenv import load_dotenv
+from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from pypinyin import Style, lazy_pinyin
@@ -8,11 +12,19 @@ from snownlp import SnowNLP
 
 from storage import get_history, init_db, save_record
 
+load_dotenv(Path(__file__).with_name(".env"))
+allowed_origins = [
+    origin.strip()
+    for origin in os.getenv("ALLOWED_ORIGINS", "http://localhost:3000").split(",")
+    if origin.strip()
+]
+
 app = FastAPI()
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000"],
+    allow_origins=allowed_origins,
+    allow_credentials=True,
     allow_methods=["GET", "POST"],
 )
 
@@ -38,6 +50,20 @@ class AnalyzeRequest(BaseModel):
     text: str
 
 
+def get_session_id(request: Request, response: Response) -> str:
+    session_id = request.cookies.get("session_id")
+    if not session_id:
+        session_id = uuid.uuid4().hex
+        response.set_cookie(
+            "session_id",
+            session_id,
+            max_age=30 * 24 * 60 * 60,
+            httponly=True,
+            samesite="lax",
+        )
+    return session_id
+
+
 def score_label(score: float) -> str:
     if score >= 0.6:
         return "偏积极"
@@ -52,7 +78,8 @@ def get_profile():
 
 
 @app.post("/api/analyze")
-def analyze(req: AnalyzeRequest):
+def analyze(req: AnalyzeRequest, request: Request, response: Response):
+    session_id = get_session_id(request, response)
     text = req.text
     score = round(SnowNLP(text).sentiments, 2)
 
@@ -63,10 +90,11 @@ def analyze(req: AnalyzeRequest):
         "pinyin": " ".join(lazy_pinyin(text, style=Style.TONE)),
         "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
     }
-    save_record(result)
+    save_record(result, session_id)
     return result
 
 
 @app.get("/api/history")
-def history():
-    return get_history(10)
+def history(request: Request, response: Response, limit: int = 10):
+    session_id = get_session_id(request, response)
+    return get_history(session_id, limit)

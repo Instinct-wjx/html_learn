@@ -19,7 +19,7 @@ export default function HomeView() {
   useEffect(() => {
     async function loadProfile() {
       try {
-        const res = await fetch(`${API}/profile`);
+        const res = await fetch(`${API}/api/profile`);
         if (!res.ok) {
           throw new Error(`主页数据加载失败：${res.status}`);
         }
