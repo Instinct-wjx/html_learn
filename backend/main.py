@@ -15,7 +15,7 @@ from storage import get_history, init_db, save_record
 load_dotenv(Path(__file__).with_name(".env"))
 allowed_origins = [
     origin.strip()
-    for origin in os.getenv("ALLOWED_ORIGINS", "http://localhost:3000").split(",")
+    for origin in os.getenv("ALLOWED_ORIGINS", "").split(",")
     if origin.strip()
 ]
 

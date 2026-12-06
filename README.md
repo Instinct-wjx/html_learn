@@ -4,6 +4,10 @@
 
 ## 运行项目
 
+项目根目录的 `.env.example` 是前后端共用的配置模板，注释标明各项的配置位置。
+本地开发时，在 `.env.local` 填入 `NEXT_PUBLIC_API_BASE_URL=http://localhost:8000`，
+在 `backend/.env` 填入 `ALLOWED_ORIGINS=http://localhost:3000`。
+
 ```bash
 npm install
 npm run dev
